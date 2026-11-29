@@ -1,0 +1,27 @@
+[package]
+name = "sahaoku"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Saha verisi okuyucu: Modbus TCP okuma, büyük CSV ölçüm dosyalarını akış halinde özetleme ve test simülatörü"
+license = "MIT"
+repository = "https://github.com/emreture88/sahaoku"
+readme = "README.md"
+keywords = ["modbus", "cli", "csv", "industrial", "energy"]
+categories = ["command-line-utilities"]
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+clap = { version = "4", features = ["derive"] }
+csv = "1"
+humantime = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "signal"] }
+tokio-modbus = { version = "0.17", default-features = false, features = ["tcp", "tcp-server"] }
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1

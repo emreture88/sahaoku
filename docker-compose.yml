@@ -1,0 +1,80 @@
+# Gerçek cihaz olmadan uçtan uca örnek:
+#   simulator : sahte enerji sayacı (Modbus TCP)
+#   okuyucu   : simülatörden 10 kez okuma yapar, JSON satırları yazar
+#   ornek-csv : 2 milyon satırlık örnek ölçüm dosyası üretir
+#   ozet      : bu dosyayı akış halinde özetler
+#
+# Çalıştırmak için: docker compose up --build
+
+x-sahaoku: &sahaoku
+  build: .
+  image: sahaoku:yerel
+
+name: sahaoku
+
+services:
+  simulator:
+    <<: *sahaoku
+    container_name: sahaoku-simulator
+    command: ["simule", "sunucu", "--dinle", "0.0.0.0:5502"]
+    # Program Ctrl+C (SIGINT) ile düzgün kapanır.
+    stop_signal: SIGINT
+    ports:
+      - "15502:5502"
+    healthcheck:
+      # İmajda kabuk olmadığı için sağlık kontrolünü aracın kendisiyle yapıyoruz.
+      test: ["CMD", "/usr/local/bin/sahaoku", "modbus", "--adres", "127.0.0.1:5502", "--tekrar", "1"]
+      interval: 2s
+      timeout: 5s
+      retries: 10
+
+  okuyucu:
+    <<: *sahaoku
+    container_name: sahaoku-okuyucu
+    depends_on:
+      simulator:
+        condition: service_healthy
+    command:
+      - modbus
+      - --adres
+      - simulator:5502
+      - --cihaz-adi
+      - sayac-1
+      - --alan
+      - gerilim:0:u16:0.1
+      - --alan
+      - akim:1:u16:0.01
+      - --alan
+      - frekans:2:u16:0.01
+      - --alan
+      - guc:3:u16
+      - --alan
+      - enerji:4:u32
+      - --alan
+      - guc_faktoru:6:f32
+      - --aralik
+      - 1s
+      - --tekrar
+      - "10"
+      - --bicim
+      - json
+
+  ornek-csv:
+    <<: *sahaoku
+    container_name: sahaoku-ornek-csv
+    command: ["simule", "csv", "--satir", "2000000", "--cihaz", "20", "--cikti", "/veri/olcumler.csv"]
+    volumes:
+      - veri:/veri
+
+  ozet:
+    <<: *sahaoku
+    container_name: sahaoku-ozet
+    depends_on:
+      ornek-csv:
+        condition: service_completed_successfully
+    command: ["ozet", "/veri/olcumler.csv", "--ust-esik", "245", "--alt-esik", "210"]
+    volumes:
+      - veri:/veri
+
+volumes:
+  veri:
